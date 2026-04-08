@@ -185,9 +185,8 @@ class RssFetcher:
 async def main():
     async with AntiBot() as antibot:
         database = Database()
-        analyst = GeminiAnalyst()
         queue = Queue()
-        rss_fetcher = RssFetcher(database, antibot, analyst, queue)
+        rss_fetcher = RssFetcher(database, antibot, queue)
         await rss_fetcher.fetch_updates()
 
 if __name__ == "__main__":
