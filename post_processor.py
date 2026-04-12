@@ -4,6 +4,8 @@ from domain.post import Post
 from alert import AlertSender
 import asyncio
 
+from heuristics import should_process_post
+
 
 class PostProcessor:
     def __init__(self, analyst: GeminiAnalyst, queue: asyncio.Queue[Post]) -> None:
@@ -13,5 +15,6 @@ class PostProcessor:
         
     async def process_queue(self):
         while post := await self.queue.get():
-            if await self.analyst.should_notify_about_post(post):
-                await self.alerter.send_alert(post)
+            if should_process_post(post):
+                if await self.analyst.should_notify_about_post(post):
+                    await self.alerter.send_alert(post)
