@@ -17,11 +17,8 @@ class AlertSender:
         sanitized_content = suppress_urls_in_content(post.content[:1000])
 
         content = (
-            f"======================================================\n"
-            f"**TRIGGERED ALERT!**\n"
-            f"======================================================\n"
-            f"**Source**: <{post.url}>\n"
-            f">>> **Content**: {sanitized_content}"
+            f">>> {sanitized_content}\n\n"
+            f"**Source**: <{post.url}>"
         )
 
         try:
