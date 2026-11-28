@@ -10,7 +10,7 @@ import feedparser
 from feedparser import FeedParserDict
 from abc import ABC, abstractmethod
 from typing import Dict
-import requests
+import aiohttp
 
 
 class BaseRssAdapter(ABC):
@@ -29,16 +29,18 @@ class DefaultAdapter(BaseRssAdapter):
 class SecAdapter(BaseRssAdapter):
     async def get_rss_content(self, url: str) -> str | None:
         try:
-            r = requests.get(
-                url, 
+            async with aiohttp.ClientSession(
                 headers={
                     "User-Agent": "Balthazar balthazar@gmail.com",
                     "Accept-Encoding": "gzip, deflate",
-                    "Host": "www.sec.gov"
-                }
-            )
-            return r.text
-        except:
+                },
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as session:
+                async with session.get(url) as response:
+                    response.raise_for_status()
+                    return await response.text()
+        except Exception as e:
+            print(f"[SEC] Failed to fetch {url}: {e}")
             return None
 
 

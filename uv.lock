@@ -147,6 +147,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "sqliteai-vector" },
     { name = "uvicorn" },
+    { name = "websockets" },
     { name = "yfinance" },
 ]
 
@@ -169,6 +170,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.8.0" },
     { name = "sqliteai-vector", specifier = ">=0.9.52" },
     { name = "uvicorn", specifier = ">=0.40.0" },
+    { name = "websockets", specifier = ">=15.0.1" },
     { name = "yfinance", specifier = ">=1.0" },
 ]
 

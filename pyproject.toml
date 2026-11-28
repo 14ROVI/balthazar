@@ -22,5 +22,6 @@ dependencies = [
     "scikit-learn>=1.8.0",
     "sqliteai-vector>=0.9.52",
     "uvicorn>=0.40.0",
+    "websockets>=15.0.1",
     "yfinance>=1.0",
 ]

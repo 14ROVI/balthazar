@@ -27,32 +27,35 @@ class BlueskyClient:
         self.queue = queue
         
     async def listen(self):
-        async with websockets.connect(BLUESKY_WEBSOCKET) as websocket:
-            async for message in websocket:
-                message = await websocket.recv()
-                data = orjson.loads(message)
-                
-                links = extract_links(data)
-                
-                try:
-                    if data["commit"]["operation"] != "create":
-                        continue
-                    if "reply" in data["commit"]["record"]:
-                        continue
-                    
-                    did = data["did"]
-                    rkey = data["commit"]["rkey"]
-                    
-                    post = Post(
-                        f"https://bsky.app/profile/{did}/post/{rkey}",
-                        did,
-                        data["commit"]["record"]["text"],
-                        links
-                    )
+        # websockets.connect used as an async iterator reconnects with
+        # exponential backoff whenever the connection drops.
+        async for websocket in websockets.connect(BLUESKY_WEBSOCKET):
+            try:
+                async for message in websocket:
+                    post = self._to_post(message)
+                    if post is not None:
+                        await self.queue.put(post)
+            except websockets.ConnectionClosed as e:
+                print(f"[Bluesky] Connection closed ({e}), reconnecting...")
 
-                    await self.queue.put(post)
-                except:
-                    continue
+    def _to_post(self, message: str | bytes) -> Post | None:
+        try:
+            data = orjson.loads(message)
+            commit = data["commit"]
+            if commit["operation"] != "create":
+                return None
+            if "reply" in commit["record"]:
+                return None
+
+            did = data["did"]
+            return Post(
+                f"https://bsky.app/profile/{did}/post/{commit['rkey']}",
+                did,
+                commit["record"]["text"],
+                extract_links(data)
+            )
+        except (orjson.JSONDecodeError, KeyError, TypeError):
+            return None
 
 
 async def main():

@@ -1,3 +1,5 @@
+import re
+
 from domain.post import Post
 
 IGNORE_DOMAINS = {
@@ -49,7 +51,7 @@ KEYWORDS = {
     # --- KINETIC / MILITARY (Troops, Strikes, War) ---
     # English
     "explosion", "missile", "airstrike", "troops", "invaded", "coup", 
-    "rioting", "emergency declared", "breaking", "invades", "invade"
+    "rioting", "emergency declared", "breaking", "invades", "invade",
     "peace", "capture", "forces", "raid",
     # Ukrainian
     "вибух", "ракетний удар", "повітряна тривога", "вторгнення", 
@@ -69,7 +71,7 @@ KEYWORDS = {
     "stocks", "bankruptcies", "bankruptcy",
     # Ukranian
     "дефолт", "банкрутство", "інфляція", "санкції", "обвал", 
-    "курс долара", "нацбанк", "девальвація", "заморожені активи"
+    "курс долара", "нацбанк", "девальвація", "заморожені активи",
     # Russain
     "дефолт", "банкротство", "инфляция", "санкции", "обвал", 
     "курс рубля", "центробанк", "девальвация", "замороженные активы",
@@ -80,7 +82,7 @@ KEYWORDS = {
     # English
     "cve", "zero-day", "zero day", "breach", "hacks", "hacked", "anon", 
     "hacking", "leak", "password", "passwords", "infosec",
-    "privacy", "Cybersecurity"
+    "privacy", "cybersecurity",
     # Ukranian
     "кібератака", "злам", "витік даних", "хакери", "ddos", 
     "вірус", "фішинг", "вразливість",
@@ -114,12 +116,36 @@ IGNORE_KEYWORDS = {
     "e926"
 }
 
+def _compile_keywords(keywords: set[str], whole_word: bool) -> re.Pattern[str]:
+    """Build one case-insensitive regex for a keyword set.
+
+    Latin-script keywords must start on a word boundary, so "oc" no longer
+    matches "rocket" and "#ad" no longer matches "#admin". With whole_word
+    they must also end on one, so "oc" no longer matches "ocean".
+    Cyrillic and Hebrew keywords keep plain substring matching, because
+    those languages inflect words and Hebrew attaches prefixes (ה, ו, ב).
+    """
+    patterns = []
+    for kw in sorted(keywords, key=len, reverse=True):
+        pattern = re.escape(kw.lower())
+        if kw.isascii():
+            pattern = r"(?<!\w)" + pattern + (r"(?!\w)" if whole_word else "")
+        patterns.append(pattern)
+    return re.compile("|".join(patterns), re.IGNORECASE)
+
+
+# Trigger keywords only need a word start, so "raid" still matches "raided".
+_KEYWORD_RE = _compile_keywords(KEYWORDS, whole_word=False)
+# Ignore keywords must be whole words, so they don't drop real posts by accident.
+_IGNORE_KEYWORD_RE = _compile_keywords(IGNORE_KEYWORDS, whole_word=True)
+
+
 def is_obvious_noise(title: str, url: str) -> bool:
     if any(blocked in url.lower() for blocked in IGNORE_DOMAINS):
         print(f"🚫 SKIPPING (Blocked Domain): {title}")
         return True
-        
-    if any(kw in title.lower() for kw in IGNORE_KEYWORDS):
+
+    if _IGNORE_KEYWORD_RE.search(title):
         print(f"🚫 SKIPPING (Keyword): {title}")
         return True
 
@@ -138,10 +164,7 @@ def should_process_post(post: Post) -> bool:
             if domain in link.lower():
                 return False
     
-    if any(kw in post.content.lower() for kw in IGNORE_KEYWORDS):
+    if _IGNORE_KEYWORD_RE.search(post.content):
         return False
-    
-    if any(kw in post.content.lower() for kw in KEYWORDS):
-        return True
-    
-    return False
+
+    return _KEYWORD_RE.search(post.content) is not None

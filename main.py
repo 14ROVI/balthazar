@@ -34,7 +34,7 @@ async def main():
             # asyncio.create_task(fetcher_loop(rss_client)),
             asyncio.create_task(bluesky_client.listen()),
             asyncio.create_task(processor.process_queue()),
-            asyncio.to_thread(mastodon_client.listen),
+            asyncio.create_task(mastodon_client.listen()),
         ]
         
         await asyncio.gather(*tasks)
